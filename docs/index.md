@@ -14,7 +14,7 @@
 | 步骤 | 里程碑 Tag | 内容 | 状态 |
 | --- | --- | --- | --- |
 | [Step 01](01-mvp-add-tool.md) | `step-01-mvp-add` | 最小 `user → model → tool → model` 闭环与 `add` 工具 | 已完成 |
-| Step 02 | `step-02-bash-tool` | 接入 `bash` 工具（超时、输出截断、`AbortSignal`） | 待完成 |
+| [Step 02](02-bash-tool.md) | `step-02-bash-tool` | 接入 `bash` 工具（超时、输出截断、`AbortSignal`） | 已完成 |
 | Step 03 | `step-03-minimal-tui` | 多轮对话 TUI 与 `Ctrl+C` 协作式取消 | 待完成 |
 | Step 04 | `step-04-safety-hooks` | `beforeToolCall` 确认钩子与 `read` / `edit` 工具 | 待完成 |
 | Step 05 | `step-05-agent-and-streaming` | `Agent` 会话外壳、事件归约与流式输出 | 待完成 |

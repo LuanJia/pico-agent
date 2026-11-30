@@ -1,0 +1,14 @@
+{
+  "name": "pi-mvp",
+  "private": true,
+  "scripts": {
+    "typecheck": "bun check"
+  },
+  "devDependencies": {
+    "@types/bun": "latest",
+    "@types/node": "^26.6.11"
+  },
+  "peerDependencies": {
+    "typescript": "^7"
+  }
+}
