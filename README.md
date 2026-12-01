@@ -15,3 +15,4 @@ bun run main.ts
 - [总览与架构路线](docs/index.md)
 - [Step 01：最小 Agent 循环与 `add` 工具](docs/01-mvp-add-tool.md)（源码快照：[steps/01-mvp-add](steps/01-mvp-add)）
 - [Step 02：接入 `bash` 工具](docs/02-bash-tool.md)（源码快照：[steps/02-bash-tool](steps/02-bash-tool)）
+- [Step 03：实现极简多轮 TUI](docs/03-minimal-tui.md)（源码快照：[steps/03-minimal-tui](steps/03-minimal-tui)）
