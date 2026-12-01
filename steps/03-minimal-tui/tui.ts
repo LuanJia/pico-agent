@@ -58,7 +58,6 @@ while (true) {
 			input: userText,
 			model,
 			tools,
-			maxTurns: 8,
 			signal: activeAbort.signal,
 			emit(event) {
 				if (event.type === "tool_execute_start") {
@@ -74,18 +73,10 @@ while (true) {
 			},
 		});
 
-		// 只把"完整"的一轮推进 history：从尾部反复剥掉"悬空"的 assistant 消息
-		// （带 calls 但缺 toolResults、或 stopReason 为 aborted），保留已配对的前缀。
-		// 若剥完只剩本轮 user 消息，则整轮不入历史，避免下一轮请求带上无意义的残留。
-		const kept = [...newMessages];
-		while (isDanglingAssistant(kept.at(-1))) kept.pop();
-		if (kept.length > 1) {
-			if (kept.length < newMessages.length) {
-				console.log("[incomplete turn discarded; completed turns kept]");
-			}
-			history.push(...kept);
+		if (isCompletedAssistant(newMessages.at(-1))) {
+			history.push(...newMessages);
 		} else {
-			console.log("[run ended before any complete turn; nothing added to history]");
+			console.log("[run ended before completing; incomplete turn discarded]");
 		}
 	} catch (err) { console.error("[run failed]", err instanceof Error ? err.message : err) }
 	finally {
@@ -95,7 +86,12 @@ while (true) {
 
 rl.close();
 
-/** 悬空的 assistant：已产生 tool_calls 却没有配对结果，或本轮被用户中断。 */
-function isDanglingAssistant(message: Message | undefined): boolean {
-	return message?.role === "assistant" && (message.calls.length > 0 || message.stopReason === "aborted");
+/** 仅当最后一条是正常收尾且无待执行工具调用的 assistant 消息时，才认为本轮可安全写入历史。 */
+function isCompletedAssistant(message: Message | undefined): boolean {
+	return (
+		message?.role === "assistant" &&
+		message.calls.length === 0 &&
+		message.stopReason !== "aborted" &&
+		message.stopReason !== "error"
+	);
 }

@@ -1,4 +1,4 @@
-import { EventSink, Message, Model, Tool, ToolCall, ToolResultMessage, } from "./types";
+import type { EventSink, Message, Model, Tool, ToolCall, ToolResultMessage } from "./types";
 
 export interface RunOptions {
     systemPrompt?: string;
@@ -11,14 +11,15 @@ export interface RunOptions {
     maxTurns?: number;
 }
 
+const MAX_TURNS = 30;
 
-export async function runAgentLoop({ systemPrompt, history, input, model, tools, emit = () => { }, signal, maxTurns = 8 }: RunOptions): Promise<Message[]> {
+export async function runAgentLoop({ systemPrompt, history, input, model, tools, emit = () => { }, signal, maxTurns = MAX_TURNS }: RunOptions): Promise<Message[]> {
     const messages: Message[] = [...history, { role: "user", text: input }];
     const newMessages: Message[] = [{ role: "user", text: input }];
     const toolSpecs = [...tools.values()].map(tool => tool.spec);
 
     await emit({ type: "agent_start" });
-    await emit({ type: "message_end", message: newMessages[0] });
+    await emit({ type: "message_end", message: newMessages[0]! });
 
     for (let turn = 0; turn < maxTurns; turn++) {
         if (signal?.aborted) break;

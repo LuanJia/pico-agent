@@ -1,4 +1,4 @@
-import { Tool } from "./types";
+import type { Tool } from "./types";
 import { spawn } from "node:child_process";
 
 const MAX_OUTPUT_CHARS = 8_000;
