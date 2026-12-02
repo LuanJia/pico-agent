@@ -1,0 +1,9 @@
+{
+  "loop": { "maxTurns": 30 },
+  "model": { "requestTimeoutMs": 60000 },
+  "tools": {
+    "confirmTools": ["bash", "edit", "write"],
+    "bash": { "maxOutputChars": 8000, "defaultTimeoutMs": 15000, "maxTimeoutMs": 60000 },
+    "read": { "maxLines": 200, "maxOutputChars": 16000 }
+  }
+}

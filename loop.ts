@@ -1,4 +1,13 @@
-import type { EventSink, Message, Model, Tool, ToolCall, ToolResultMessage } from "./types";
+import type {
+    AssistantMessage,
+    BeforeToolCall,
+    EventSink,
+    Message,
+    Model,
+    Tool,
+    ToolCall,
+    ToolResultMessage,
+} from "./types";
 
 export interface RunOptions {
     systemPrompt?: string;
@@ -9,11 +18,13 @@ export interface RunOptions {
     emit?: EventSink;
     signal?: AbortSignal;
     maxTurns?: number;
+    /** 工具执行前的前置拦截钩子，返回 { block: true } 可阻止工具执行。 */
+    beforeToolCall?: BeforeToolCall;
 }
 
-const MAX_TURNS = 30;
 
-export async function runAgentLoop({ systemPrompt, history, input, model, tools, emit = () => { }, signal, maxTurns = MAX_TURNS }: RunOptions): Promise<Message[]> {
+export async function runAgentLoop({ systemPrompt, history, input, model, tools, emit = () => { }, signal, maxTurns: maxTurnsOption, beforeToolCall }: RunOptions): Promise<Message[]> {
+    const maxTurns = maxTurnsOption ?? 30;
     const messages: Message[] = [...history, { role: "user", text: input }];
     const newMessages: Message[] = [{ role: "user", text: input }];
     const toolSpecs = [...tools.values()].map(tool => tool.spec);
@@ -51,7 +62,7 @@ export async function runAgentLoop({ systemPrompt, history, input, model, tools,
         const toolResults: ToolResultMessage[] = [];
         for (const call of assistant.calls) {
             const result = assistant.stopReason === "length" ? truncatedToolResult(call) :
-                await executeTool(call, tools, signal, emit);
+                await executeTool(call, assistant, tools, signal, emit, beforeToolCall);
             toolResults.push(result);
             messages.push(result);
             newMessages.push(result);
@@ -77,9 +88,11 @@ function truncatedToolResult(call: ToolCall): ToolResultMessage {
 
 async function executeTool(
     call: ToolCall,
+    assistant: AssistantMessage,
     tools: ReadonlyMap<string, Tool>,
     signal: AbortSignal | undefined,
     emit: EventSink,
+    beforeToolCall: BeforeToolCall | undefined,
 ): Promise<ToolResultMessage> {
     await emit({ type: "tool_execute_start", callId: call.id, name: call.name, args: call.args });
     let isError = false;
@@ -95,14 +108,20 @@ async function executeTool(
             text = `Unknown tool: ${call.name}`;
         } else {
             try {
-                text = await tool.execute(call.args, signal);
+                // 前置拦截：在真正执行工具前询问/校验，返回 block 时跳过执行。
+                const decision = await beforeToolCall?.({ call, assistant }, signal);
+                if (decision?.block) {
+                    isError = true;
+                    text = decision.reason || "Tool execution blocked by user";
+                } else {
+                    text = await tool.execute(call.args, signal);
+                }
             } catch (err) {
                 isError = true;
                 text = err instanceof Error ? err.message : String(err);
             }
         }
     }
-
 
     await emit({ type: "tool_execute_end", callId: call.id, name: call.name, isError, text });
     return { role: "tool", callId: call.id, name: call.name, isError, text }

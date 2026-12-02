@@ -2,8 +2,6 @@
 
 import type { AssistantMessage, Message, Model, ToolCall } from "./types";
 
-const REQUEST_TIMEOUT_MS = 60_000;
-
 interface ChatResponse {
     choices?: Array<{
         finish_reason: string | null;
@@ -50,14 +48,20 @@ function errorReply(reason: "error" | "aborted", errorMessage: string): Assistan
     return { role: "assistant", text: "", calls: [], stopReason: reason, errorMessage };
 }
 
-export function openAIModel(config: { baseUrl: string; apiKey: string; model: string }): Model {
+export function openAIModel(config: {
+    baseUrl: string;
+    apiKey: string;
+    model: string;
+    requestTimeoutMs?: number;
+}): Model {
     const endpoint = `${config.baseUrl.replace(/\/+$/, "")}/chat/completions`;
+    const requestTimeoutMs = config.requestTimeoutMs ?? 60_000;
 
     return {
         async respond({ systemPrompt, messages, tools }, signal) {
             const requestSignal = signal
-                ? AbortSignal.any([signal, AbortSignal.timeout(REQUEST_TIMEOUT_MS)])
-                : AbortSignal.timeout(REQUEST_TIMEOUT_MS);
+                ? AbortSignal.any([signal, AbortSignal.timeout(requestTimeoutMs)])
+                : AbortSignal.timeout(requestTimeoutMs);
             try {
                 const res = await fetch(endpoint, {
                     method: "POST",
@@ -112,7 +116,7 @@ export function openAIModel(config: { baseUrl: string; apiKey: string; model: st
                     return errorReply("aborted", "Aborted by user");
                 }
                 if (requestSignal.aborted) {
-                    return errorReply("error", `Model request timed out after ${REQUEST_TIMEOUT_MS / 1000}s`);
+                    return errorReply("error", `Model request timed out after ${requestTimeoutMs / 1000}s`);
                 }
                 return errorReply("error", err instanceof Error ? err.message : String(err));
             }

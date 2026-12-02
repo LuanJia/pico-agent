@@ -2,8 +2,9 @@ import { stdin as input, stdout as output } from "node:process";
 import * as readline from "node:readline/promises";
 import { runAgentLoop } from "./loop.ts";
 import { openAIModel } from "./openai.ts";
-import { tools } from "./tools.ts";
-import type { Message } from "./types.ts";
+import { createTools } from "./tools.ts";
+import { loadConfig } from "./config.ts";
+import type { Message, ToolCall } from "./types.ts";
 
 const {
 	OPENAI_API_KEY: apiKey,
@@ -13,7 +14,14 @@ const {
 
 if (!apiKey || !modelName) throw new Error("Set OPENAI_API_KEY and OPENAI_MODEL");
 
-const model = openAIModel({ baseUrl, apiKey, model: modelName });
+const config = loadConfig();
+const model = openAIModel({
+	baseUrl,
+	apiKey,
+	model: modelName,
+	requestTimeoutMs: config.model.requestTimeoutMs,
+});
+const tools = createTools(config);
 const systemPrompt = "You are a concise coding assistant. Use tools when needed.";
 const history: Message[] = [];
 
@@ -58,7 +66,9 @@ while (true) {
 			input: userText,
 			model,
 			tools,
+			maxTurns: config.loop.maxTurns,
 			signal: activeAbort.signal,
+			beforeToolCall: confirmBeforeToolCall,
 			emit(event) {
 				if (event.type === "tool_execute_start") {
 					console.log(`\n[tool:start] ${event.name}`, event.args);
@@ -85,6 +95,62 @@ while (true) {
 }
 
 rl.close();
+
+/** 高风险工具执行前请求用户确认；仅 y / yes 放行。 */
+async function confirmBeforeToolCall({ call }: { call: ToolCall }, signal?: AbortSignal) {
+	if (!config.tools.confirmTools.includes(call.name)) return undefined;
+
+	console.log(`\n[confirm] ${call.name}`, summarizeArgs(call.args));
+
+	// 非交互输入（stdin 非 TTY）下 rl.question 会静默丢弃缓冲输入并 reject，
+	// 无法可靠获知用户意图，因此直接拒绝，避免误放行。
+	if (!input.isTTY) {
+		return { block: true, reason: "Denied: confirmation requires an interactive terminal" };
+	}
+
+	const answer = await askWithAbort(`Allow ${call.name}? (y/N): `, signal);
+	if (answer === undefined) return { block: true, reason: "Operation aborted" };
+	if (!/^(y|yes)$/i.test(answer.trim())) return { block: true, reason: "Denied by user" };
+	return undefined;
+}
+
+/**
+ * 询问用户，同时响应 abort：被中止时立即返回 undefined，
+ * 并写入一个换行结束挂起的 question，避免后续输入被吞掉。
+ */
+function askWithAbort(question: string, signal?: AbortSignal): Promise<string | undefined> {
+	return new Promise((complete) => {
+		let settled = false;
+		const done = (value: string | undefined) => {
+			if (settled) return;
+			settled = true;
+			signal?.removeEventListener("abort", onAbort);
+			complete(value);
+		};
+		const onAbort = () => {
+			done(undefined);
+			rl.write("\n");
+		};
+
+		if (signal?.aborted) {
+			done(undefined);
+			return;
+		}
+		signal?.addEventListener("abort", onAbort, { once: true });
+		rl.question(question).then(done, () => done(undefined));
+	});
+}
+
+/** 生成工具参数摘要，避免在确认提示中输出超长内容。 */
+function summarizeArgs(args: unknown, maxChars = 200): string {
+	let text: string;
+	try {
+		text = JSON.stringify(args) ?? String(args);
+	} catch {
+		text = String(args);
+	}
+	return text.length > maxChars ? `${text.slice(0, maxChars)}... [truncated]` : text;
+}
 
 /** 仅当最后一条是正常收尾且无待执行工具调用的 assistant 消息时，才认为本轮可安全写入历史。 */
 function isCompletedAssistant(message: Message | undefined): boolean {

@@ -16,10 +16,10 @@
 | [Step 01](01-mvp-add-tool.md) | `step-01-mvp-add` | 最小 `user → model → tool → model` 闭环与 `add` 工具 | 已完成 |
 | [Step 02](02-bash-tool.md) | `step-02-bash-tool` | 接入 `bash` 工具（超时、输出截断、`AbortSignal`） | 已完成 |
 | [Step 03](03-minimal-tui.md) | `step-03-minimal-tui` | 多轮对话 TUI 与 `Ctrl+C` 协作式取消 | 已完成 |
-| Step 04 | `step-04-safety-hooks` | `beforeToolCall` 确认钩子与 `read` / `edit` 工具 | 待完成 |
-| Step 05 | `step-05-agent-and-streaming` | `Agent` 会话外壳、事件归约与流式输出 | 待完成 |
-| Step 06 | `step-06-context-pipeline` | 上下文治理（`transformContext` + `convertToLlm`、按配对裁剪历史） | 待完成 |
-| Step 07 | `step-07-steer-and-followup` | 双层循环与运行中交互（`steer` 纠偏 / `followUp` 追问） | 待完成 |
-| Step 08 | `step-08-tool-after-and-parallel` | 工具后置钩子 `afterToolCall`（截断/脱敏）与并发执行 | 待完成 |
-| Step 09 | `step-09-session-persistence` | 会话持久化（JSONL）与断点恢复（`continue()`） | 待完成 |
-| Step 10 | `step-10-multi-provider-and-ext` | `StreamFn` 多模型适配与项目指令/扩展机制 | 待完成 |
+| [Step 04](04-safety-hooks.md) | `step-04-safety-hooks` | 配置管理、`beforeToolCall` 确认钩子与 `read` / `edit` / `write` 工具 | 已完成 |
+| [Step 05](05-agent-and-streaming.md) | `step-05-agent-and-streaming` | `Agent` 会话外壳、事件归约与流式输出 | 待完成 |
+| [Step 06](06-context-pipeline.md) | `step-06-context-pipeline` | 上下文治理（`transformContext` + `convertToLlm`、按配对裁剪历史） | 待完成 |
+| [Step 07](07-steer-and-followup.md) | `step-07-steer-and-followup` | 双层循环与运行中交互（`steer` 纠偏 / `followUp` 追问） | 待完成 |
+| [Step 08](08-tool-after-and-parallel.md) | `step-08-tool-after-and-parallel` | 工具后置钩子 `afterToolCall`（截断/脱敏）与并发执行 | 待完成 |
+| [Step 09](09-session-persistence.md) | `step-09-session-persistence` | 会话持久化（JSONL）与断点恢复（`continue()`） | 待完成 |
+| [Step 10](10-multi-provider-and-ext.md) | `step-10-multi-provider-and-ext` | `StreamFn` 多模型适配与项目指令/扩展机制 | 待完成 |

@@ -59,3 +59,18 @@ export type AgentEvent =
     | { type: "agent_end"; messages: Message[] }
 
 export type EventSink = (event: AgentEvent) => Promise<void> | void;
+
+export interface BeforeToolCallContext {
+    call: ToolCall;
+    assistant: AssistantMessage;
+}
+
+export interface BeforeToolCallResult {
+    block?: boolean;
+    reason?: string;
+}
+
+export type BeforeToolCall = (
+    context: BeforeToolCallContext,
+    signal?: AbortSignal,
+) => Promise<BeforeToolCallResult | undefined> | BeforeToolCallResult | undefined;
