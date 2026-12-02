@@ -45,9 +45,12 @@ function runBash(
             return;
         }
 
+        // detached: 让 bash 成为独立进程组的组长，便于超时/中止时整组回收
+        // （否则 `cmd &` 之类留在后台的孙进程会继续持有 stdout 管道）。
         const child = spawn("bash", ["-c", command], {
             cwd: process.cwd(),
             stdio: ["ignore", "pipe", "pipe"],
+            detached: true,
         });
 
         let output = "";
@@ -64,12 +67,24 @@ function runBash(
         child.stderr.on("data", append);
 
         let timeOut = false;
+        let settled = false;
+
+        /** 向整个进程组发信号，确保后台孙进程不再持有管道。 */
+        const killGroup = (sig: NodeJS.Signals) => {
+            if (child.pid === undefined) return;
+            try {
+                process.kill(-child.pid, sig);
+            } catch {
+                try { child.kill(sig); } catch { /* 进程已退出 */ }
+            }
+        };
+
         const timer = setTimeout(() => {
             timeOut = true;
-            child.kill("SIGKILL");
+            killGroup("SIGKILL");
         }, timeoutMs);
 
-        const onAbort = () => child.kill("SIGKILL");
+        const onAbort = () => killGroup("SIGKILL");
         signal?.addEventListener("abort", onAbort, { once: true });
 
         const cleanup = () => {
@@ -77,13 +92,13 @@ function runBash(
             signal?.removeEventListener("abort", onAbort);
         }
 
-        child.on("error", (err) => {
+        const finish = (code: number | null) => {
+            if (settled) return;
+            settled = true;
             cleanup();
-            reject(err);
-        });
-
-        child.on("close", (code) => {
-            cleanup();
+            // 释放管道，避免残留 fd 让本进程继续等 close 事件。
+            child.stdout.destroy();
+            child.stderr.destroy();
             const prefix = truncated ? `[output truncated to last ${maxOutputChars} chars]\n` : "";
             const text = `${prefix}${output.trimEnd() || "(no output)"}`;
 
@@ -96,6 +111,29 @@ function runBash(
             } else {
                 resolve(text);
             }
+        };
+
+        child.on("error", (err) => {
+            if (settled) return;
+            settled = true;
+            cleanup();
+            reject(err);
+        });
+
+        // 首选 close（能保证输出已全部送达）；但 close 要等所有 fd 关闭，
+        // 后台孙进程可能长期持有管道 -> 永久挂起。
+        // 因此 exit 后再等一个很短的排空窗口，超时则主动关闭管道收尾。
+        let exitCode: number | null = null;
+        let graceTimer: NodeJS.Timeout | undefined;
+
+        child.on("exit", (code) => {
+            exitCode = code;
+            graceTimer = setTimeout(() => finish(exitCode), 200);
+        });
+
+        child.on("close", (code) => {
+            if (graceTimer) clearTimeout(graceTimer);
+            finish(code ?? exitCode);
         });
 
     });

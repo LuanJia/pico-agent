@@ -151,6 +151,17 @@ export type BeforeToolCall = (
    - 真实层：对已存在路径用 `realpathSync` 校验；对尚不存在的目标（如 `write`），逐级上溯到最近的已存在祖先目录，校验其 `realpathSync` 后与剩余片段拼接的结果仍在工作区内。
 5. `read` 的空文件与越界语义：空文件允许 `offset` 缺省或 `1`，返回 `(empty file or no content within limits)`；`offset > max(lines.length, 1)` 一律报 `beyond end of file`，不因文件为空而放行。
 
+### 3.4.1 `bash` 工具的进程收尾（防挂死）
+
+`runBash` 不能用 `child.on("close")` 作为唯一收尾信号：`close` 要等**所有** fd 关闭，而 `cmd &` 形式的后台孙进程会继承 stdout/stderr 管道并长期持有它，导致 Promise 永久挂起（`echo started; sleep 20 &` 会挂死，`echo ok` 则正常）。同时 `child.kill()` 只能杀 bash 本身，孙进程仍存活并继续持有管道。
+
+因此实现需满足：
+
+- spawn 时加 `detached: true`，让 bash 成为独立进程组的组长；
+- 超时 / abort 时用 `process.kill(-child.pid, "SIGKILL")` **整组回收**，失败再回退到 `child.kill()`；
+- 以 `exit` 事件为兜底：`exit` 后等待约 200ms 排空窗口让最后一批输出送达，仍未收到 `close` 就主动 `destroy()` 管道并用 `exit` 的 code 收尾；
+- `close` 正常到达时优先采用它（能保证输出完整）。
+
 ### 3.5 tui.ts 与 main.ts：接入配置与交互式确认
 
 - `main.ts` 与 `tui.ts` 启动时调用 `const config = loadConfig()`，并将 `config.loop.maxTurns`、`config.model.requestTimeoutMs`、`createTools(config)` 注入循环。
@@ -165,6 +176,7 @@ export type BeforeToolCall = (
 - [x] `beforeToolCall`** 拦截测试**：在 TUI 中让模型执行 `bash` 或 `edit`，输入 `n` 拒绝后，确认工具未执行且模型收到 `"Denied by user"` 后能调整方案或结束回答。
 - [x] `read`** / **`edit`** / **`write`** 闭环测试**：在 TUI 中让模型读取 `types.ts` 指定行范围，创建一个临时测试文件并完成局部 `edit` 替换，确认无转义损坏。
 - [x] **边界与回归测试**：环境变量/配置文件优先级与非法值回退、`edit` 的 0 次与多次匹配不改文件、`bash` 拒绝后无副作用、符号链接逃逸被拒绝、非 TTY 确认 fail-closed。
+- [x] **`bash` 进程收尾测试**：`echo started; sleep 20 &` 不再挂起（约 200ms 返回）；普通命令、多行输出、非零退出码、超时与 abort 行为均正常。
 
 ## 5. 里程碑归档提示
 
