@@ -3,7 +3,8 @@ import * as readline from "node:readline/promises";
 import { runAgentLoop } from "./loop.ts";
 import { openAIModel } from "./openai.ts";
 import { createTools } from "./tools.ts";
-import { loadConfig } from "./config.ts";
+import { APPROVAL_MODES, loadConfig, type ApprovalMode } from "./config.ts";
+import { classifyCall } from "./approval.ts";
 import type { Message, ToolCall } from "./types.ts";
 
 const {
@@ -25,6 +26,14 @@ const tools = createTools(config);
 const systemPrompt = "You are a concise coding assistant. Use tools when needed.";
 const history: Message[] = [];
 
+/**
+ * 会话级审批状态。`approvalMode` 可由 `/mode` 命令在运行时切换，
+ * 初始值来自 `config.tools.approvalMode`。
+ */
+let approvalMode: ApprovalMode = config.tools.approvalMode;
+/** `ask` 模式下用 `a` 记住的工具名，会话内不再重复确认。 */
+const sessionAllowedTools = new Set<string>();
+
 const rl = readline.createInterface({ input, output });
 let activeAbort: AbortController | undefined;
 
@@ -40,7 +49,10 @@ rl.on("SIGINT", () => {
 	}
 });
 
-console.log("Pi MVP TUI started. Commands: /clear, /exit");
+console.log(
+	`Pi MVP TUI started. Commands: /clear, /mode <${APPROVAL_MODES.join("|")}>, /exit`,
+);
+console.log(`[approval] mode=${approvalMode}`);
 
 while (true) {
 	let userText: string;
@@ -54,7 +66,12 @@ while (true) {
 	if (userText === "/exit") break;
 	if (userText === "/clear") {
 		history.length = 0;
+		sessionAllowedTools.clear();
 		console.log("[history cleared]");
+		continue;
+	}
+	if (userText === "/mode" || userText.startsWith("/mode ")) {
+		handleModeCommand(userText.slice("/mode".length).trim());
 		continue;
 	}
 
@@ -96,9 +113,29 @@ while (true) {
 
 rl.close();
 
-/** 高风险工具执行前请求用户确认；仅 y / yes 放行。 */
+/** 处理 `/mode <mode>`：无参数时打印当前模式，非法值给出提示。 */
+function handleModeCommand(arg: string): void {
+	if (!arg) {
+		console.log(`[approval] current mode=${approvalMode} (available: ${APPROVAL_MODES.join("|")})`);
+		return;
+	}
+	if (!APPROVAL_MODES.includes(arg as ApprovalMode)) {
+		console.log(`[approval] unknown mode "${arg}". available: ${APPROVAL_MODES.join("|")}`);
+		return;
+	}
+	approvalMode = arg as ApprovalMode;
+	// 切回 ask 之外的模式时清空会话记忆，避免旧授权跨模式生效。
+	sessionAllowedTools.clear();
+	console.log(`[approval] mode=${approvalMode}`);
+}
+
+/** 高风险工具执行前请求用户确认；y=本次放行 / a=本会话记住 / 其他=拒绝。 */
 async function confirmBeforeToolCall({ call }: { call: ToolCall }, signal?: AbortSignal) {
-	if (!config.tools.confirmTools.includes(call.name)) return undefined;
+	const decision = classifyCall(call, config, approvalMode, sessionAllowedTools, tools);
+	if (decision === "allow") return undefined;
+	if (decision === "deny") {
+		return { block: true, reason: "Denied by approval policy" };
+	}
 
 	console.log(`\n[confirm] ${call.name}`, summarizeArgs(call.args));
 
@@ -108,10 +145,25 @@ async function confirmBeforeToolCall({ call }: { call: ToolCall }, signal?: Abor
 		return { block: true, reason: "Denied: confirmation requires an interactive terminal" };
 	}
 
-	const answer = await askWithAbort(`Allow ${call.name}? (y/N): `, signal);
+	const answer = await askWithAbort(`Allow ${call.name}? (y=once / a=always this session / N=deny): `, signal);
 	if (answer === undefined) return { block: true, reason: "Operation aborted" };
-	if (!/^(y|yes)$/i.test(answer.trim())) return { block: true, reason: "Denied by user" };
-	return undefined;
+
+	const trimmed = answer.trim();
+	if (/^(y|yes)$/i.test(trimmed)) return undefined;
+
+	// 会话级记住：仅 ask 模式下记忆；dangerous-only 命中的高危命令每次都要确认，
+	// 避免 `a` 把高危护栏永久关掉。
+	if (/^(a|always)$/i.test(trimmed)) {
+		if (approvalMode === "ask") {
+			sessionAllowedTools.add(call.name);
+			console.log(`[approval] will allow ${call.name} for the rest of this session`);
+			return undefined;
+		}
+		console.log(`[approval] "always" is only remembered in ask mode; approving once`);
+		return undefined;
+	}
+
+	return { block: true, reason: "Denied by user" };
 }
 
 /**

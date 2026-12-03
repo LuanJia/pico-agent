@@ -1,9 +1,20 @@
 import { existsSync, readFileSync } from "node:fs";
 
+/**
+ * 工具审批模式：
+ * - `dangerous-only`（默认）：工作区内 read / edit / write 直接放行，仅高危 bash 需确认。
+ * - `ask`：confirmTools 中的工具有一次确认；支持 `a` 在会话内记住。
+ * - `auto`：全部放行，不做确认。
+ */
+export type ApprovalMode = "dangerous-only" | "ask" | "auto";
+
+export const APPROVAL_MODES: readonly ApprovalMode[] = ["dangerous-only", "ask", "auto"];
+
 export interface PicoConfig {
 	loop: { maxTurns: number };
 	model: { requestTimeoutMs: number };
 	tools: {
+		approvalMode: ApprovalMode;
 		confirmTools: string[];
 		bash: { maxOutputChars: number; defaultTimeoutMs: number; maxTimeoutMs: number };
 		read: { maxLines: number; maxOutputChars: number };
@@ -14,11 +25,17 @@ type PartialConfig = {
 	loop?: { maxTurns?: number };
 	model?: { requestTimeoutMs?: number };
 	tools?: {
+		approvalMode?: string;
 		confirmTools?: string[];
 		bash?: { maxOutputChars?: number; defaultTimeoutMs?: number; maxTimeoutMs?: number };
 		read?: { maxLines?: number; maxOutputChars?: number };
 	};
 };
+
+/** 只接受三个合法取值，其余（拼错、大小写不符、类型错误）一律回退。 */
+function parseApprovalMode(raw: unknown, fallback: ApprovalMode): ApprovalMode {
+	return raw === "dangerous-only" || raw === "ask" || raw === "auto" ? raw : fallback;
+}
 
 function readConfigFile(configPath: string): PartialConfig {
 	if (!existsSync(configPath)) return {};
@@ -48,10 +65,14 @@ export function loadConfig(configPath = "pico.config.json"): PicoConfig {
 		.map((s) => s.trim())
 		.filter(Boolean);
 
+	// 优先级：环境变量 > pico.config.json > 默认值。
+	const fileMode = parseApprovalMode(file.tools?.approvalMode, "dangerous-only");
+
 	return {
 		loop: { maxTurns: numEnv("PICO_MAX_TURNS", file.loop?.maxTurns ?? 30) },
 		model: { requestTimeoutMs: numEnv("PICO_REQUEST_TIMEOUT_MS", file.model?.requestTimeoutMs ?? 60_000) },
 		tools: {
+			approvalMode: parseApprovalMode(process.env.PICO_APPROVAL_MODE, fileMode),
 			confirmTools: confirmEnv ?? file.tools?.confirmTools ?? ["bash", "edit", "write"],
 			bash: {
 				maxOutputChars: numEnv("PICO_BASH_MAX_OUTPUT_CHARS", file.tools?.bash?.maxOutputChars ?? 8_000),

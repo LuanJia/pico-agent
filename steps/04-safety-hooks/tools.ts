@@ -271,8 +271,20 @@ function createReadTool(config: PicoConfig): Tool {
             let chars = 0;
             let lastLine = startLine - 1;
             for (let i = startLine - 1; i < endLine; i++) {
-                const entry = `${i + 1}: ${lines[i]}`;
-                if (chars + entry.length + 1 > maxOutputChars) break;
+                const prefix = `${i + 1}: `;
+                const line = lines[i]!;
+                const entry = `${prefix}${line}`;
+                if (chars + entry.length + 1 > maxOutputChars) {
+                    // 单行本身就超过预算：至少截断后返回这一行，而不是误报「空文件」。
+                    if (out.length === 0) {
+                        const room = maxOutputChars - prefix.length;
+                        if (room > 0) {
+                            out.push(`${prefix}${line.slice(0, room)}... [line truncated]`);
+                            lastLine = i + 1;
+                        }
+                    }
+                    break;
+                }
                 out.push(entry);
                 chars += entry.length + 1;
                 lastLine = i + 1;
@@ -324,7 +336,9 @@ function createEditTool(): Tool {
                 throw new Error(`oldText appears ${count} times in ${path}; provide a longer, unique context`);
             }
 
-            writeFileSync(abs, content.replace(oldText, newText), "utf8");
+            // 用函数形式替换：字符串形式的 replace 会把 newText 中的特殊替换
+            // 模式（美元符号加 & / 美元符号加美元符号等）解析掉，导致写入内容被破坏。
+            writeFileSync(abs, content.replace(oldText, () => newText), "utf8");
             return `Updated ${path}`;
         }
     };

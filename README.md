@@ -16,7 +16,7 @@ bun run main.ts
 - [Step 01：最小 Agent 循环与 `add` 工具](docs/01-mvp-add-tool.md)（源码快照：[steps/01-mvp-add](steps/01-mvp-add)）
 - [Step 02：接入 `bash` 工具](docs/02-bash-tool.md)（源码快照：[steps/02-bash-tool](steps/02-bash-tool)）
 - [Step 03：实现极简多轮 TUI](docs/03-minimal-tui.md)（源码快照：[steps/03-minimal-tui](steps/03-minimal-tui)）
-- [Step 04：配置管理、`beforeToolCall` 确认钩子与文件工具](docs/04-safety-hooks.md)
+- [Step 04：配置管理、`beforeToolCall` 确认钩子与文件工具](docs/04-safety-hooks.md)（源码快照：[steps/04-safety-hooks](steps/04-safety-hooks)）
 - [Step 05：`Agent` 会话外壳与流式输出](docs/05-agent-and-streaming.md)
 - [Step 06：上下文治理（`transformContext` + `convertToLlm`）](docs/06-context-pipeline.md)
 - [Step 07：双层循环与运行中交互（`steer` / `followUp`）](docs/07-steer-and-followup.md)
