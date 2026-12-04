@@ -100,8 +100,9 @@
   - `message_start`（assistant）：标记开始输出；
   - `message_update`：`if (event.delta) process.stdout.write(event.delta)`；
   - `message_end`（assistant）：换行，若存在 `errorMessage` 打印错误提示；
-  - `tool_execute_start` / `tool_execute_end`：打印工具调用日志。
-- 用户输入后 `await agent.prompt(userText)`；`Ctrl+C` 调用 `agent.abort()`；`/clear` 调用 `agent.reset()`。
+  - `tool_execute_start`：打印简洁的工具调用说明（如 `[tool] read types.ts` 或 `[tool] bash ...`）；
+  - `tool_execute_end`：**默认折叠长输出**——只打印状态、行数/字符数以及最多 120 字符的单行预览（换行替换为空格），避免 `read`/`bash` 刷屏；同时把最近一次完整输出保存在 `let lastToolOutput = ""`，并新增 `/expand` 命令按需打印完整结果（Step 07 将其绑定到 `Ctrl+O` 快捷键）。
+- 用户输入后 `await agent.prompt(userText)`；`Ctrl+C` 调用 `agent.abort()`；`/clear` 调用 `agent.reset()` 并清空 `lastToolOutput`。
 
 ## 4. 验收清单
 
@@ -109,6 +110,7 @@
 - [ ] **离线假模型测试**：模拟产出 3 个 `text_delta` + 1 个 `toolcall_delta` + `done` 的假 `Model`，验证 `state.streamingMessage` 增量更新、`state.messages` 仅在 `message_end` 提交，且工具只执行 1 次。
 - [ ] **SSE 流式真机测试**：在 `tui.ts` 中提问，确认终端逐字输出回复；在输出中途按 `Ctrl+C` 能立刻中止流式请求并恢复 `> ` 提示符。
 - [ ] **并发锁测试**：在 `agent.prompt()` 尚未结束时再次调用 `agent.prompt()`，确认抛出拒绝并行运行的错误。
+- [ ] **工具输出折叠测试**：执行长输出 `read` 或 `bash` 时，终端默认只显示不超过 120 字符的摘要行；输入 `/expand` 后可打印最近一次工具的完整输出。
 
 ## 5. 里程碑归档提示
 

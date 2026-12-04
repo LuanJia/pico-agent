@@ -19,7 +19,8 @@
 | [Step 04](04-safety-hooks.md) | `step-04-safety-hooks` | 配置管理、`beforeToolCall` 确认钩子与 `read` / `edit` / `write` 工具 | 已完成 |
 | [Step 05](05-agent-and-streaming.md) | `step-05-agent-and-streaming` | `Agent` 会话外壳、事件归约与流式输出 | 待完成 |
 | [Step 06](06-context-pipeline.md) | `step-06-context-pipeline` | 上下文治理（`transformContext` + `convertToLlm`、按配对裁剪历史） | 待完成 |
-| [Step 07](07-steer-and-followup.md) | `step-07-steer-and-followup` | 双层循环与运行中交互（`steer` 纠偏 / `followUp` 追问） | 待完成 |
+| [Step 07](07-steer-and-followup.md) | `step-07-steer-and-followup` | 双层循环与运行中交互（`steer` / `followUp` + `Shift+Enter` 多行输入） | 待完成 |
 | [Step 08](08-tool-after-and-parallel.md) | `step-08-tool-after-and-parallel` | 工具后置钩子 `afterToolCall`（截断/脱敏）与并发执行 | 待完成 |
 | [Step 09](09-session-persistence.md) | `step-09-session-persistence` | 会话持久化（JSONL）与断点恢复（`continue()`） | 待完成 |
 | [Step 10](10-multi-provider-and-ext.md) | `step-10-multi-provider-and-ext` | `StreamFn` 多模型适配与项目指令/扩展机制 | 待完成 |
+| [Step 11](11-extension-system.md) | `step-11-extension-system` | 统一插件系统（`ExtensionAPI`：事件、钩子、工具与命令） | 待完成 |

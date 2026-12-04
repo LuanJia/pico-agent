@@ -23,3 +23,4 @@ bun run main.ts
 - [Step 08：工具后置钩子 `afterToolCall` 与并发执行](docs/08-tool-after-and-parallel.md)
 - [Step 09：会话持久化（JSONL）与断点恢复](docs/09-session-persistence.md)
 - [Step 10：`StreamFn` 多模型适配与扩展机制](docs/10-multi-provider-and-ext.md)
+- [Step 11：统一插件系统（`ExtensionAPI`）](docs/11-extension-system.md)
